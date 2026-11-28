@@ -8,10 +8,19 @@ pipeline {
   environment {
     PNPM = 'npx --yes pnpm@10.34.3'
 
+    // Folder that IIS serves the live app from
+    DEPLOY_DIR = 'C:\\waylo\\site'
+
     // Supabase settings are baked into the build by Vite.
     // Create these two "Secret text" credentials in Jenkins first.
     VITE_SUPABASE_URL      = credentials('waylo-supabase-url')
     VITE_SUPABASE_ANON_KEY = credentials('waylo-supabase-anon-key')
+  }
+
+  // Check GitHub about every 5 minutes and build only if there are new commits
+  // (Jenkins runs on localhost, so GitHub webhooks can't reach it)
+  triggers {
+    pollSCM('H/5 * * * *')
   }
 
   options {
@@ -57,7 +66,14 @@ pipeline {
         expression { (env.BRANCH_NAME ?: env.GIT_BRANCH ?: '').endsWith('main') }
       }
       steps {
-        echo 'TODO: add deploy commands here (e.g. upload dist/ to your server or hosting).'
+        // Mirror dist/ into the folder IIS serves.
+        // Robocopy exit codes 0-7 mean success; 8 or higher means it failed.
+        bat '''
+          robocopy dist "%DEPLOY_DIR%" /MIR /NFL /NDL /NP
+          if %ERRORLEVEL% GEQ 8 exit /b %ERRORLEVEL%
+          exit /b 0
+        '''
+        echo "Deployed to ${env.DEPLOY_DIR}. Open http://localhost:8081"
       }
     }
   }
