@@ -1,9 +1,18 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react"
+import { supabase } from "./lib/supabase"
 import Icon from "./Icon"
 import RouteMap from "./RouteMap"
 import { initialData, adminNav, notices, stops, type RecordRow } from "./data"
 
 type Role = "Admin" | "Parent" | "Driver"
+// Set to true to bring back the Admin / Parent / Driver preview buttons
+const SHOW_ROLE_SWITCHER = false
 type ModalState = {
   title: string
   content: ReactNode
@@ -139,7 +148,15 @@ function CardHead({
 export default function App() {
   const [role, setRole] = useState<Role>("Admin")
   const [page, setPage] = useState("Dashboard")
-  const [auth, setAuth] = useState("")
+  // "" = signed in and showing the app; anything else = an Auth screen stage
+  const [auth, setAuth] = useState("Splash")
+  const [userId, setUserId] = useState<string | null>(null)
+  const [profileName, setProfileName] = useState("")
+  // True while the user is finishing a password reset from an email link
+  const recovering = useRef(
+    typeof window !== "undefined" &&
+      window.location.hash.includes("type=recovery"),
+  )
   const [data, setData] = useState(initialData)
   const [modal, setModal] = useState<ModalState>(null)
   const [toast, setToast] = useState("")
@@ -166,6 +183,62 @@ export default function App() {
     }
   }, [toast])
   const notify = (text: string) => setToast(text)
+
+  // Keep track of who is signed in with Supabase
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        recovering.current = true
+        setAuth("Reset Password")
+      }
+      if (session) {
+        setUserId(session.user.id)
+      } else {
+        setUserId(null)
+        setProfileName("")
+        // If the app was open, go back to the welcome screen
+        setAuth((prev) => (prev === "" ? "Welcome" : prev))
+      }
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  // When someone signs in, load their role from the profiles table
+  useEffect(() => {
+    if (!userId) return
+    let cancelled = false
+    supabase
+      .from("profiles")
+      .select("full_name, role")
+      .eq("id", userId)
+      .maybeSingle()
+      .then(({ data: profile, error }) => {
+        if (cancelled) return
+        if (error || !profile) {
+          notify(
+            error
+              ? `Could not load your profile: ${error.message}`
+              : "No profile was found for this account.",
+          )
+          supabase.auth.signOut()
+          return
+        }
+        const nextRole = (profile.role.charAt(0).toUpperCase() +
+          profile.role.slice(1)) as Role
+        setRole(nextRole)
+        setProfileName(profile.full_name)
+        if (recovering.current) return
+        setAuth("")
+        setPage("Dashboard")
+        notify(
+          `Welcome${profile.full_name ? `, ${profile.full_name}` : ""}. Signed in as ${profile.role}.`,
+        )
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [userId])
+
   const go = (next: string) => {
     setPage(next)
     setSidebar(false)
@@ -211,8 +284,9 @@ export default function App() {
   const logout = () =>
     confirm(
       "Sign out of Waylo?",
-      "This ends your demo session. No real account data is stored.",
+      "You'll need to sign in again to continue.",
       () => {
+        supabase.auth.signOut()
         setAuth("Welcome")
         go("Dashboard")
       },
@@ -504,8 +578,14 @@ export default function App() {
         <span>
           <span className="prototype-dot" /> INTERACTIVE PROTOTYPE{" "}
           <span className="prototype-separator">/</span>{" "}
-          <span className="demo-label">Sample data · no live services</span>
+          <span className="demo-label">
+            {userId
+              ? `Signed in${profileName ? ` as ${profileName}` : ""} · ${role}`
+              : "Sample data · sign in to continue"}
+          </span>
         </span>
+        {/* Role preview switcher: disabled now that real logins decide the role */}
+        {SHOW_ROLE_SWITCHER && (
         <div className="role-switch" aria-label="Preview role">
           {(["Admin", "Parent", "Driver"] as Role[]).map((r) => (
             <button
@@ -524,9 +604,12 @@ export default function App() {
             </button>
           ))}
         </div>
-        <button className="prototype-auth" onClick={() => setAuth("Welcome")}>
-          Explore sign-in <Icon name="arrow" size={12} />
-        </button>
+        )}
+        {userId && !auth && (
+          <button className="prototype-auth" onClick={logout}>
+            Sign out <Icon name="logout" size={12} />
+          </button>
+        )}
       </div>
       {auth ? (
         <Auth
@@ -534,10 +617,10 @@ export default function App() {
           stage={auth}
           setStage={setAuth}
           setRole={setRole}
-          onLogin={() => {
-            setAuth("")
-            go("Dashboard")
-            notify(`Welcome to your ${role.toLowerCase()} demo workspace`)
+          onPasswordReset={() => {
+            recovering.current = false
+            // Clear the recovery token from the address bar
+            window.history.replaceState(null, "", window.location.pathname)
           }}
         />
       ) : role === "Admin" ? (
@@ -4102,13 +4185,13 @@ function Auth({
   stage,
   setStage,
   setRole,
-  onLogin,
+  onPasswordReset,
 }: {
   role: Role
   stage: string
   setStage: (s: string) => void
   setRole: (r: Role) => void
-  onLogin: () => void
+  onPasswordReset: () => void
 }) {
   const [show, setShow] = useState(false)
   const [error, setError] = useState("")
@@ -4122,48 +4205,88 @@ function Auth({
       return () => clearTimeout(timer)
     }
   }, [stage, setStage])
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const friendlyError = (message: string) =>
+    /invalid login credentials/i.test(message)
+      ? "That email or password is incorrect."
+      : /email not confirmed/i.test(message)
+        ? "Please confirm your email first. Check your inbox for the link."
+        : /rate limit/i.test(message)
+          ? "Too many attempts. Please wait a minute and try again."
+          : message
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError("")
     const values = new FormData(e.currentTarget)
+    const email = String(values.get("email") ?? "").trim()
+    const password = String(values.get("password") ?? "")
     if (
       ["Registration", "Reset Password"].includes(stage) &&
-      values.get("password") !== values.get("confirm")
+      password !== values.get("confirm")
     ) {
       setError("Your passwords don't match. Please try again.")
       return
     }
-    if (stage === "OTP Verification" && values.get("otp") !== "123456") {
-      setError("That code is incorrect. Use demo code 123456.")
-      return
-    }
-    if (stage === "Login" && values.get("password") !== "waylo123") {
-      setError("Incorrect demo credentials. Use password waylo123.")
-      return
-    }
     setLoading(true)
-    setTimeout(() => {
+    try {
+      if (stage === "Login") {
+        // On success, App loads the profile and opens the right workspace
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        })
+        if (error) setError(friendlyError(error.message))
+      } else if (stage === "Registration") {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: window.location.origin,
+            data: {
+              full_name: String(values.get("name") ?? "").trim(),
+              phone: String(values.get("phone") ?? "").trim(),
+              role: role.toLowerCase(),
+            },
+          },
+        })
+        if (error) setError(friendlyError(error.message))
+        else if (!data.session) setStage("Check Email")
+      } else if (stage === "Forgot Password") {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin,
+        })
+        if (error) setError(friendlyError(error.message))
+        else setStage("Check Email")
+      } else if (stage === "Reset Password") {
+        const { error } = await supabase.auth.updateUser({ password })
+        if (error) setError(friendlyError(error.message))
+        else {
+          onPasswordReset()
+          setStage("Password Updated")
+          await supabase.auth.signOut()
+        }
+      }
+    } catch {
+      setError("Could not reach the server. Check your connection and try again.")
+    } finally {
       setLoading(false)
-      if (stage === "Login") onLogin()
-      else if (stage === "Forgot Password" || stage === "Registration")
-        setStage("OTP Verification")
-      else if (stage === "OTP Verification") setStage("Reset Password")
-      else if (stage === "Reset Password") setStage("Password Updated")
-    }, 650)
+    }
   }
   const headings: Record<string, [string, string]> = {
     Login: [
       `Welcome back, ${role.toLowerCase()}.`,
       "A safe school day starts right here.",
     ],
-    Registration: ["Join the journey.", "Create your parent demo account."],
+    Registration: [
+      "Join the journey.",
+      `Create your ${role.toLowerCase()} account.`,
+    ],
     "Forgot Password": [
       "Let's get you back in.",
-      "Enter your email or phone to receive a demo code.",
+      "Enter your email and we'll send you a link to reset your password.",
     ],
-    "OTP Verification": [
-      "A little security check.",
-      "Enter the six-digit code. Demo code: 123456.",
+    "Check Email": [
+      "Check your inbox.",
+      "We've sent you an email. Open the link inside to continue.",
     ],
     "Reset Password": [
       "A fresh start.",
@@ -4171,7 +4294,7 @@ function Auth({
     ],
     "Password Updated": [
       "You're all set.",
-      "Your demo password reset flow is complete. Sign in with the demo credentials.",
+      "Your password has been changed. Sign in with your new password.",
     ],
   }
   return (
@@ -4311,7 +4434,7 @@ function Auth({
             </span>
             <h2>{headings[stage]?.[0]}</h2>
             <p>{headings[stage]?.[1]}</p>
-            {stage === "Password Updated" ? (
+            {stage === "Password Updated" || stage === "Check Email" ? (
               <Button onClick={() => setStage("Login")}>Back to sign in</Button>
             ) : (
               <form className="stacked-form" onSubmit={submit}>
@@ -4328,31 +4451,13 @@ function Auth({
                 {["Login", "Registration", "Forgot Password"].includes(
                   stage,
                 ) && (
-                  <Field
-                    name={
-                      role === "Admin" || stage === "Registration"
-                        ? "Email address"
-                        : "Email or phone number"
-                    }
-                  >
+                  <Field name="Email address">
                     <input
                       name="email"
-                      type={
-                        role === "Admin" || stage === "Registration"
-                          ? "email"
-                          : "text"
-                      }
+                      type="email"
                       required
-                      defaultValue={
-                        stage === "Login"
-                          ? role === "Parent"
-                            ? "sarah.w@email.com"
-                            : role === "Driver"
-                              ? "michael@waylo.demo"
-                              : "alex@greenvalley.demo"
-                          : ""
-                      }
-                      placeholder="Enter your email or phone"
+                      autoComplete="email"
+                      placeholder="you@example.com"
                     />
                   </Field>
                 )}
@@ -4380,7 +4485,9 @@ function Auth({
                         type={show ? "text" : "password"}
                         required
                         minLength={8}
-                        defaultValue={stage === "Login" ? "waylo123" : ""}
+                        autoComplete={
+                          stage === "Login" ? "current-password" : "new-password"
+                        }
                         placeholder="At least 8 characters"
                       />
                       <button
@@ -4404,28 +4511,6 @@ function Auth({
                     />
                   </Field>
                 )}
-                {stage === "OTP Verification" && (
-                  <Field name="Verification code">
-                    <input
-                      className="otp-input"
-                      name="otp"
-                      required
-                      inputMode="numeric"
-                      pattern="[0-9]{6}"
-                      maxLength={6}
-                      placeholder="000000"
-                    />
-                    <button
-                      type="button"
-                      className="text-button"
-                      onClick={() =>
-                        setError("A new demo code is ready: 123456.")
-                      }
-                    >
-                      Resend code
-                    </button>
-                  </Field>
-                )}
                 {stage === "Login" && (
                   <div className="login-options">
                     <label>
@@ -4444,7 +4529,7 @@ function Auth({
                 {stage === "Registration" && (
                   <label className="checkbox-label">
                     <input type="checkbox" required />I accept the terms and
-                    privacy policy for this demo.
+                    privacy policy.
                   </label>
                 )}
                 {error && (
@@ -4458,27 +4543,14 @@ function Auth({
                     : stage === "Login"
                       ? "Sign in to your workspace"
                       : stage === "Registration"
-                        ? "Create demo account"
+                        ? "Create account"
                         : stage === "Forgot Password"
-                          ? "Send verification code"
-                          : stage === "OTP Verification"
-                            ? "Verify code"
-                            : "Save new password"}
+                          ? "Send reset link"
+                          : "Save new password"}
                 </Button>
                 {stage === "Login" && (
                   <>
-                    <div className="demo-credentials">
-                      <Icon name="lock" size={16} />
-                      <span>
-                        Demo access is prefilled. Password:{" "}
-                        <strong>waylo123</strong>
-                        <small>
-                          No real account or authentication service is
-                          connected.
-                        </small>
-                      </span>
-                    </div>
-                    {role === "Parent" && (
+                    {role !== "Admin" && (
                       <p className="register-prompt">
                         New to Waylo?{" "}
                         <button
