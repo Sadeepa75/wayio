@@ -1,0 +1,10 @@
+{
+  "description": "Enables users to design, customize, and deploy mobile apps effortlessly, streamlining app creation for developers and businesses alike.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

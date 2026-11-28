@@ -1,0 +1,156 @@
+/* A quieter presentation; existing role flows and controls stay available. */
+:root {
+  --muted: #64748b;
+  --line: #e7ebf0;
+}
+
+.prototype-bar { background: #f5f7fa; letter-spacing: .3px; }
+.prototype-bar > span { font-size: 9px; }
+.sidebar { background: #fff; color: #64748b; border-right: 1px solid #e7ebf0; }
+.sidebar .logo { color: #142d4e; }
+.sidebar .logo small { display: none; }
+.workspace-switch { background: #f8fafc; border-color: #e7ebf0; margin: 30px 0 24px; }
+.workspace-icon { color: #64748b; background: #eef2f7; }
+.workspace-switch strong { color: #334155; font-size: 11px; }
+.workspace-switch small { color: #64748b; font-size: 9px; }
+.nav-label { display: none; }
+.sidebar-link { font-size: 12px; min-height: 43px; gap: 12px; margin: 3px 0; }
+.sidebar-link:hover { background: #f7f9fc; color: #334155; }
+.sidebar-link.active { color: #2563eb; background: #edf3ff; box-shadow: none; }
+.more-navigation { margin-top: 18px; border-top: 1px solid #e7ebf0; padding-top: 12px; }
+.more-navigation summary { display: flex; justify-content: space-between; align-items: center; padding: 12px; color: #64748b; font-size: 11px; cursor: pointer; list-style: none; }
+.more-navigation summary::-webkit-details-marker,
+.mobile-more summary::-webkit-details-marker { display: none; }
+.more-navigation[open] summary svg,
+.mobile-more[open] summary svg { transform: rotate(180deg); }
+.sidebar .help-card { display: none; }
+.admin-profile { background: #fff; border-top: 1px solid #e7ebf0; }
+.admin-profile strong { color: #334155; font-size: 12px; }
+.admin-profile small { color: #64748b; font-size: 10px; }
+.admin-content { max-width: 1350px; padding-top: 32px; }
+.page-heading h1 { font-size: 28px; font-weight: 600; letter-spacing: -.8px; }
+.page-heading p { font-size: 13px; color: #64748b; }
+.breadcrumb { font-size: 12px; }
+.breadcrumb > span { color: #64748b; }
+.global-search input { font-size: 12px; width: 180px; }
+.global-search kbd { display: none; }
+.btn { font-size: 12px; min-height: 40px; border-radius: 7px; box-shadow: none !important; }
+.panel { border-color: #e4e9ef; border-radius: 9px; box-shadow: none; }
+.card-head { padding: 21px 22px; }
+.card-head h3 { font-size: 15px; font-weight: 550; }
+.card-head p { font-size: 11px; color: #64748b; }
+.text-button { font-size: 11px; color: #2563eb; }
+.simple-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
+.simple-stat { display: flex; align-items: center; justify-content: space-between; padding: 22px; text-align: left; background: #fff; }
+.simple-stat span { display: block; color: #64748b; font-size: 12px; }
+.simple-stat strong { display: block; color: #142d4e; margin-top: 12px; font-size: 30px; line-height: 1; font-weight: 600; }
+.simple-stat > svg { color: #8aa0bb; }
+.simple-stat:hover { border-color: #a9c0e6; background: #fcfdff; }
+.simple-live-map { margin-bottom: 24px; }
+.simple-live-map .route-map { height: 275px; }
+.simple-trip-list th { font-size: 10px; padding: 13px 22px; letter-spacing: .3px; }
+.simple-trip-list td { padding: 20px 22px; font-size: 12px; }
+.simple-trip-list td strong { font-weight: 500; color: #334155; }
+.badge { font-size: 10px; padding: 5px 7px; }
+.badge.green { color: #28725d; background: #eff7f3; }
+.badge.amber { color: #946619; background: #fff8e9; }
+.badge.red { color: #b34b43; }
+.table-toolbar h3 { font-size: 15px; }
+.table-toolbar select, .table-search input { font-size: 12px; }
+.records-panel td { font-size: 12px; }
+.records-panel th { font-size: 10px; }
+.table-row-actions button { font-size: 11px; }
+.workspace-footer { font-size: 9px; color: #758398; padding: 25px 0; }
+.workspace-footer > span:last-child { display: none; }
+.safety-banner, .assignment-banner .big-icon { display: none; }
+
+/* Focus the mobile preview on the application, not presentation copy. */
+.mobile-mode { background: #f2f4f7; }
+.mobile-presentation { gap: 45px; }
+.mobile-context { width: 205px; }
+.mobile-context > .eyebrow,
+.mobile-context > h1,
+.mobile-context > p,
+.context-chips,
+.mobile-side-note { display: none; }
+.mobile-context .logo { margin-bottom: 25px; }
+.mobile-context .logo small { display: none; }
+.preview-controls { margin-top: 0; border: 0; padding-top: 0; }
+.preview-controls label { color: #64748b; font-size: 11px; }
+.preview-controls small { font-size: 10px; line-height: 1.7; }
+.phone-shell { border: 1px solid #d8e0e9; border-radius: 24px; box-shadow: 0 8px 30px #142d4e08; }
+.mobile-role { color: #64748b; font-size: 10px; background: #f4f6f9; }
+.mobile-greeting h1 { font-size: 23px; }
+.mobile-greeting p { font-size: 11px; color: #64748b; }
+.mobile-greeting > div > span { font-size: 9px; color: #64748b; letter-spacing: .6px; }
+.mobile-trip-hero { background: #fff; color: #142d4e; border: 1px solid #e4e9ef; border-radius: 12px; padding: 18px; }
+.mobile-trip-hero:after, .bus-art { display: none; }
+.mobile-trip-hero .light-status { color: #357d68; font-size: 10px; }
+.mobile-trip-hero > .split > span:last-child { color: #64748b; font-size: 10px; }
+.mobile-eta { margin: 22px 0; }
+.mobile-eta > div:first-child { width: 100%; }
+.mobile-eta p { color: #64748b; font-size: 11px; }
+.mobile-eta strong { font-size: 46px; }
+.mobile-eta > div > span { color: #64748b; font-size: 11px; }
+.hero-stop { background: #f8fafc; border: 0; color: #64748b; padding: 11px; }
+.hero-stop small { color: #64748b; font-size: 10px; }
+.hero-stop strong { color: #334155; font-size: 12px; }
+.mobile-trip-hero > .btn { background: #2563eb; color: #fff; font-size: 12px; min-height: 44px; }
+.mobile-section-title h3 { font-size: 14px; }
+.mobile-section-title > button { font-size: 10px; color: #416b9f; }
+.mobile-journey strong { font-size: 11px; color: #334155; }
+.mobile-journey small { font-size: 10px; color: #64748b; }
+.mobile-journey > div { min-height: 59px; }
+.mobile-journey .badge { font-size: 8px; }
+.child-selector small { font-size: 8px; color: #64748b; }
+.child-selector select { font-size: 13px; }
+.child-selector > div > span { font-size: 10px; color: #64748b; }
+.driver-card small { font-size: 8px; color: #64748b; }
+.driver-card strong { font-size: 13px; }
+.driver-card > button > span > span { font-size: 9px; color: #477f70; }
+.two-buttons > .btn { font-size: 11px; min-height: 42px; }
+.mobile-more { border-top: 1px solid #e4e9ef; margin-top: 23px; }
+.mobile-more summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; list-style: none; font-size: 12px; padding: 17px 0; color: #53677f; }
+.quick-grid { grid-template-columns: 1fr 1fr; gap: 9px; }
+.quick-grid button { flex-direction: row; justify-content: flex-start; padding: 14px 12px; font-size: 11px; color: #53677f; }
+.mobile-privacy { font-size: 9px; color: #64748b; }
+.mobile-nav button { font-size: 9px; color: #64748b; min-height: 49px; }
+.mobile-heading p { font-size: 12px; color: #64748b; }
+.driver-hero > p { color: #64748b; font-size: 11px; }
+.driver-van { color: #526b89; font-size: 12px; }
+.driver-van small { color: #64748b; font-size: 10px; }
+.auth-story { background: #f3f6fa; }
+.auth-story .logo { color: #142d4e; }
+.auth-story .logo small { display: none; }
+.auth-story h1 { font-size: 45px; color: #142d4e; }
+.auth-story h1 em { color: #2563eb; }
+.auth-story p { color: #64748b; }
+.auth-map { display: none; }
+
+@media (max-width: 1000px) {
+  .simple-stat { padding: 17px; }
+  .simple-stat span { font-size: 11px; }
+  .simple-trip-list td, .simple-trip-list th { padding: 17px; }
+}
+@media (max-width: 580px) {
+  .simple-stats { grid-template-columns: 1fr 1fr; gap: 11px; margin-bottom: 18px; }
+  .simple-stat { padding: 18px; }
+  .simple-stat > svg { width: 19px; }
+  .simple-stat strong { font-size: 28px; }
+  .simple-live-map .route-map { height: 235px; }
+  .simple-live-map { margin-bottom: 18px; }
+  .simple-trip-list td, .simple-trip-list th { padding: 15px; font-size: 11px; }
+  .simple-trip-list th:nth-child(2), .simple-trip-list td:nth-child(2),
+  .simple-trip-list th:nth-child(3), .simple-trip-list td:nth-child(3) { display: none; }
+  .card-head { padding: 17px; }
+  .card-head h3 { font-size: 14px; }
+  .card-head p { font-size: 10px; }
+  .simple-trip-list .text-button { font-size: 10px; }
+  .page-heading h1 { font-size: 25px; }
+  .page-heading p { font-size: 12px; }
+  .workspace-footer { font-size: 9px; }
+  .phone-shell { border: 0; border-radius: 0; box-shadow: none; }
+  .mobile-content .mobile-trip-hero > .btn { font-size: 12px; min-height: 44px; }
+  .mobile-context { display: none; }
+  .mobile-content .mobile-nav button { font-size: 9px; }
+}
